@@ -3,7 +3,10 @@ name: Uptime
 # Scheduled smoke checks against production. A failing run triggers GitHub's
 # "first failure after success" email — the same channel that missed three
 # months of red CI is now wired to watch production itself. Side benefit:
-# pinging every 30 min keeps the Render free tier from spinning down.
+# pinging every 30 min keeps the Render free tier from spinning down — in
+# theory. In practice GitHub's scheduler delays these runs by hours, so the
+# backend is usually asleep when a run fires; the retry in the backend step
+# absorbs the resulting cold starts.
 on:
   schedule:
     # Every 30 minutes, off the :00/:30 marks to dodge cron congestion.
@@ -22,12 +25,23 @@ jobs:
           grep -q "Konfequem" /tmp/fe.html
 
       - name: Backend API (Render)
+        # GitHub's scheduled runs are routinely delayed by hours, so the
+        # service is usually spun down (Render sleeps after 15 idle min) and
+        # the first hit is a cold start that can outlive one request. The hit
+        # itself wakes the service — retry before declaring an outage, so
+        # emails fire only for persistent failures.
         run: |
-          code=$(curl -sS -o /tmp/be.json -w '%{http_code}' --max-time 120 https://konfequem-backend.onrender.com/api/room-features/)
-          echo "backend api: $code"
-          [ "$code" = "200" ]
-          # Paginated DRF shape — data-independent sanity check.
-          grep -q '"results"' /tmp/be.json
+          ok=0
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /tmp/be.json -w '%{http_code}' --max-time 120 https://konfequem-backend.onrender.com/api/room-features/) || true
+            echo "backend api attempt $attempt: $code"
+            if [ "$code" = "200" ] && grep -q '"results"' /tmp/be.json; then
+              ok=1
+              break
+            fi
+            [ "$attempt" = 3 ] || sleep 30
+          done
+          [ "$ok" = 1 ]
 
       - name: Backend admin login page
         run: |
