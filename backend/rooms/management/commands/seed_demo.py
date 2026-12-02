@@ -24,7 +24,7 @@ User = get_user_model()
 
 BERLIN = ZoneInfo("Europe/Berlin")
 ORG_SLUG = "demo"
-ORG_NAME = "Demo Workspaces"
+ORG_NAME = "Holzprofi24"
 
 
 class Command(BaseCommand):
@@ -106,13 +106,16 @@ class Command(BaseCommand):
             )
 
     def _seed_rooms(self, org):
+        """Meeting rooms named after the wood species the demo org (a DIY
+        wood-retailer) works with: larch (terrace decking), pine (fences),
+        oak (the big boardroom), stone pine (their saunas)."""
         feature = {f.name: f for f in RoomFeature.objects.all()}
         rooms = []
         for name, location, capacity, features in [
-            ("Aurora", "Floor 2", 8, ["Projector", "Whiteboard"]),
-            ("Borealis", "Floor 1", 4, ["Wi-Fi", "Coffee machine"]),
-            ("Cascade", "Floor 3", 16, ["Projector", "TV screen", "Conference phone"]),
-            ("Den", "Floor 1", 2, ["Coffee machine"]),
+            ("Eiche", "Showroom · 1. OG", 16, ["Projector", "TV screen", "Conference phone"]),
+            ("Lärche", "Konstruktion · 2. OG", 8, ["Projector", "Whiteboard"]),
+            ("Kiefer", "Einbau & Service · EG", 4, ["Wi-Fi", "Coffee machine"]),
+            ("Zirbe", "Sauna-Studio · EG", 2, ["Coffee machine"]),
         ]:
             room = Room.objects.create(
                 organization=org, name=name, location=location, capacity=capacity
@@ -129,16 +132,16 @@ class Command(BaseCommand):
         users = {
             u.username: u for u in User.objects.filter(username__startswith="demo")
         }
-        aurora, borealis, cascade, den = rooms
+        eiche, laerche, kiefer, zirbe = rooms
         today = self._workday(0)
         plan = [
-            (aurora, today, 9, 10.5, "demo-reviewer"),
-            (borealis, today, 14, 15, "demo-colleague"),
-            (cascade, self._workday(1), 10, 12, "demo-reviewer"),
-            (aurora, self._workday(2), 16, 17.5, "demo-colleague"),
-            (borealis, self._workday(3), 9, 9.75, "demo-reviewer"),
-            (den, self._workday(-1), 9, 11, "demo-reviewer"),
-            (aurora, self._workday(-2), 11, 12, "demo-colleague"),
+            (eiche, today, 9, 10.5, "demo-reviewer"),
+            (laerche, today, 14, 15, "demo-colleague"),
+            (kiefer, self._workday(1), 10, 12, "demo-reviewer"),
+            (eiche, self._workday(2), 16, 17.5, "demo-colleague"),
+            (laerche, self._workday(3), 9, 9.75, "demo-reviewer"),
+            (zirbe, self._workday(-1), 9, 11, "demo-reviewer"),
+            (eiche, self._workday(-2), 11, 12, "demo-colleague"),
         ]
         now = timezone.now()
         for room, day, start_h, end_h, username in plan:
@@ -160,8 +163,8 @@ class Command(BaseCommand):
         # dashboard its "Happening now" card and the calendar a green
         # "Current" marker regardless of when the demo is looked at.
         Booking.objects.create(
-            organization=den.organization,
-            room=den,
+            organization=zirbe.organization,
+            room=zirbe,
             user=users["demo-reviewer"],
             start_time=now - dt.timedelta(hours=1),
             end_time=now + dt.timedelta(hours=1),
@@ -175,8 +178,8 @@ class Command(BaseCommand):
             self._workday(1), dt.time(13, 0), tzinfo=BERLIN
         )
         Booking.objects.create(
-            organization=cascade.organization,
-            room=cascade,
+            organization=kiefer.organization,
+            room=kiefer,
             user=users["demo-reviewer"],
             start_time=cancelled_start,
             end_time=cancelled_start + dt.timedelta(hours=1),
