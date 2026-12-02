@@ -25,6 +25,11 @@ User = get_user_model()
 BERLIN = ZoneInfo("Europe/Berlin")
 ORG_SLUG = "demo"
 ORG_NAME = "Demo Workspaces"
+# Dedicated login for a partner-company reviewer. Its password is kept
+# separate from DEMO_PASSWORD/--password, so rotating the demo password on
+# a scheduled reset never breaks these credentials.
+PARTNER_DEMO_USERNAME = "holzprofi24"
+PARTNER_DEMO_PASSWORD = "HolzProfi24-Demo-2026"
 
 
 class Command(BaseCommand):
@@ -73,7 +78,8 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seeded org '{ORG_NAME}' with {len(rooms)} rooms, "
-                "users 'demo-reviewer' and 'demo-colleague'."
+                "users 'demo-reviewer', 'demo-colleague' and "
+                f"'{PARTNER_DEMO_USERNAME}'."
             )
         )
         if generated:
@@ -91,16 +97,23 @@ class Command(BaseCommand):
             RoomFeature.objects.get_or_create(name=name, defaults={"icon": icon})
 
     def _seed_users(self, org, password):
-        for username, first, last, email in [
-            ("demo-reviewer", "Demo", "Reviewer", "reviewer@example.com"),
-            ("demo-colleague", "Demo", "Colleague", "colleague@example.com"),
+        for username, first, last, email, pw in [
+            ("demo-reviewer", "Demo", "Reviewer", "reviewer@example.com", password),
+            ("demo-colleague", "Demo", "Colleague", "colleague@example.com", password),
+            (
+                PARTNER_DEMO_USERNAME,
+                "Holzprofi24",
+                "Gast",
+                "holzprofi24@example.com",
+                PARTNER_DEMO_PASSWORD,
+            ),
         ]:
             User.objects.create_user(
                 username=username,
                 first_name=first,
                 last_name=last,
                 email=email,
-                password=password,
+                password=pw,
                 role="member",
                 organization=org,
             )
